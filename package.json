@@ -1,0 +1,12 @@
+{
+  "name": "emby-guide",
+  "private": true,
+  "workspaces": ["server", "client"],
+  "scripts": {
+    "dev": "npm run dev -w server & npm run dev -w client & wait",
+    "build": "npm run build -w client && npm run build -w server",
+    "start": "node server/dist/index.js",
+    "test": "npm test -w server",
+    "update-material-icons": "node scripts/update-material-icons.mjs"
+  }
+}

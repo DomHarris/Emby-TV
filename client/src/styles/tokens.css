@@ -1,0 +1,61 @@
+:root {
+  /* Candy broadcast — M3-expressive tonal peach, plum ink, violet primary,
+     category hues at candy brightness. */
+  --surface: #fff4e9;
+  --surface-bright: #fffaf3;
+  --surface-container: #ffe6cf;
+  --surface-container-high: #fbd5b5;
+  --ink: #34202d;
+  --ink-soft: #7b5c6e;
+  --ink-faint: #b08fa0;
+  --outline: rgba(52, 32, 45, 0.16);
+
+  --primary: #6d3fc7;
+  --on-primary: #ffffff;
+  --primary-container: #e9dbff;
+
+  --c-movies: #ffaa05;
+  --c-tv: #fa6b3b;
+  --c-anime: #f0679f;
+  --c-standup: #84bc34;
+  --c-theatre: #0d8a69;
+  --on-air: #e8321a;
+
+  /* Legacy aliases still used by shared components */
+  --paper: var(--surface);
+  --panel: var(--surface-container);
+  --panel-deep: var(--surface-container-high);
+  --hairline: var(--outline);
+
+  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-body: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  --font-mono: 'Spline Sans Mono', ui-monospace, monospace;
+
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 26px;
+  --r-xl: 36px;
+  --r-full: 999px;
+
+  /* Overshooting spring for hover/press micro-motion */
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --spring-soft: cubic-bezier(0.22, 1.2, 0.36, 1);
+
+  --row-h: 78px;
+  --rail-w: 176px;
+  --ruler-h: 46px;
+  --shelf-h: 92px;
+  --header-h: 76px;
+
+  --focus-ring: 3px solid var(--primary);
+}
+
+@media (max-width: 767px) {
+  :root {
+    --row-h: 62px;
+    --rail-w: 76px;
+    --ruler-h: 42px;
+    --shelf-h: 84px;
+    --header-h: 62px;
+  }
+}
