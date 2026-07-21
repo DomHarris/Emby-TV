@@ -8,6 +8,10 @@
   import Announcer from './components/shared/Announcer.svelte';
   import Setup from './routes/Setup.svelte';
   import { loadSetup, setup } from './lib/stores/setup.svelte.js';
+  import LinkApprove from './components/shared/LinkApprove.svelte';
+
+  // ?link=CODE arrives from a TV's QR — offer to approve once signed in.
+  let linkCode = $state(new URLSearchParams(window.location.search).get('link'));
 
   const initialRoute = routeFromLocation();
   let activeRoute = $state(initialRoute);
@@ -73,6 +77,9 @@
       <p>Loading details</p>
     </div>
   {/if}
+{/if}
+{#if auth.session && linkCode}
+  <LinkApprove code={linkCode} ondone={() => (linkCode = null)} />
 {/if}
 <Announcer />
 

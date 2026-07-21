@@ -10,6 +10,8 @@ const embyProxy = (target: string) => {
   return {
     '/emby/EmbyGuide/Users': { target, headers },
     '/emby/EmbyGuide/Config': { target, headers },
+    '/emby/EmbyGuide/Link/Start': { target, headers },
+    '/emby/EmbyGuide/Link/Poll': { target, headers },
     '^/emby/EmbyGuide/Channels/[^/]+/Icon$': { target, headers },
     '/emby': { target },
     '/web': { target },

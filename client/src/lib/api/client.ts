@@ -403,6 +403,15 @@ export async function api<T>(
     return undefined as T;
   }
 
+  // --- device link ---
+  if (p === '/api/link/approve' && method === 'POST') {
+    const res = await embyJson<{ Ok: boolean; DeviceName?: string | null }>(
+      '/emby/EmbyGuide/Link/Approve',
+      { method: 'POST', body: { Code: body?.code } },
+    );
+    return { ok: res.Ok === true, deviceName: res.DeviceName ?? null } as T;
+  }
+
   // --- admin ---
   if (p === '/api/admin/library' && method === 'GET') {
     const items = await embyJson<PluginSummary[]>('/emby/EmbyGuide/Admin/Library');
