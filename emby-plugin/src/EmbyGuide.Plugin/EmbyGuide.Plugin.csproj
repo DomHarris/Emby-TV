@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>EmbyGuide.Plugin</RootNamespace>
+    <!-- Emby byte-loads plugin DLLs (Assembly.Load(bytes)), so dependencies in
+         sibling DLLs never resolve. Core's sources are compiled directly into
+         this assembly to keep the plugin a single self-contained DLL. -->
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MediaBrowser.Server.Core" Version="4.9.1.90" />
+    <!-- Emby's API surface exposes ReadOnlySpan overloads; netstandard2.0 needs the shim. -->
+    <PackageReference Include="System.Memory" Version="4.6.0" />
+    <Compile Include="../EmbyGuide.Core/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Configuration/configPage.html" />
+    <!-- Built by tools/build-web.sh (vite build with GUIDE_BASE=/emby/EmbyGuide/web/). -->
+    <EmbeddedResource Include="Resources/web.zip" LogicalName="EmbyGuide.web.zip" Condition="Exists('Resources/web.zip')" />
+  </ItemGroup>
+</Project>
