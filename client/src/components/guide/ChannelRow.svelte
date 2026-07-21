@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import type { Channel } from '../../lib/api/types.js';
   import { channelIconInk, channelMaskMotion } from '../../lib/channelAppearance.js';
+  import { gsap, motionOK } from '../../lib/motion/gsap.js';
   import { shapeClip, shapeIndexFor } from '../../lib/shapes.js';
   import { guideView, timeForX } from '../../lib/stores/guideView.svelte.js';
   import { entriesFor, rangeLoading } from '../../lib/stores/schedule.svelte.js';
@@ -36,6 +38,7 @@
 
   let menuOpen = $state(false);
   let actionRoot = $state<HTMLElement | null>(null);
+  let actionMenu = $state<HTMLElement | null>(null);
 
   // Render one viewport of buffer each side; absolute positioning by time
   // makes this filter the entire virtualization strategy.
@@ -53,26 +56,67 @@
   }
 
   function onWindowPointerDown(event: PointerEvent) {
-    if (menuOpen && !actionRoot?.contains(event.target as Node)) menuOpen = false;
+    if (menuOpen && !actionRoot?.contains(event.target as Node)) closeMenu();
   }
 
   function onWindowKeydown(event: KeyboardEvent) {
-    if (event.key === 'Escape') menuOpen = false;
+    if (event.key === 'Escape') closeMenu();
   }
 
   function pin() {
-    menuOpen = false;
-    onpin?.(channel);
+    closeMenu(() => onpin?.(channel));
   }
 
   function edit() {
-    menuOpen = false;
-    onedit?.(channel);
+    closeMenu(() => onedit?.(channel));
   }
 
   function duplicate() {
-    menuOpen = false;
-    onduplicate?.(channel);
+    closeMenu(() => onduplicate?.(channel));
+  }
+
+  async function openMenu() {
+    menuOpen = true;
+    await tick();
+    if (!actionMenu || !motionOK()) return;
+    gsap.killTweensOf([actionMenu, ...actionMenu.querySelectorAll('button')]);
+    gsap.timeline()
+      .fromTo(
+        actionMenu,
+        { autoAlpha: 0, x: -10, y: -5, scale: 0.9 },
+        { autoAlpha: 1, x: 0, y: 0, scale: 1, duration: 0.34, ease: 'back.out(1.7)', clearProps: 'transform,opacity,visibility' },
+      )
+      .from(
+        actionMenu.querySelectorAll('button'),
+        { x: -7, opacity: 0, duration: 0.22, stagger: 0.045, ease: 'power2.out', clearProps: 'transform,opacity' },
+        0.08,
+      );
+  }
+
+  function closeMenu(after?: () => void) {
+    if (!menuOpen) return after?.();
+    if (!actionMenu || !motionOK()) {
+      menuOpen = false;
+      after?.();
+      return;
+    }
+    gsap.killTweensOf([actionMenu, ...actionMenu.querySelectorAll('button')]);
+    gsap.to(actionMenu, {
+      autoAlpha: 0,
+      x: -6,
+      y: -3,
+      scale: 0.94,
+      duration: 0.16,
+      ease: 'power2.in',
+      onComplete: () => {
+        menuOpen = false;
+        after?.();
+      },
+    });
+  }
+
+  function toggleMenu() {
+    menuOpen ? closeMenu() : void openMenu();
   }
 </script>
 
@@ -129,12 +173,12 @@
           aria-label={`Channel actions for ${channel.name}`}
           aria-expanded={menuOpen}
           title="Channel actions"
-          onclick={() => menuOpen = !menuOpen}
+          onclick={toggleMenu}
         >
           <span class="material-symbols-rounded" aria-hidden="true">more_vert</span>
         </button>
         {#if menuOpen}
-          <span class="action-menu" role="menu">
+          <span class="action-menu" bind:this={actionMenu} role="menu">
             {#if onpin}
               <button role="menuitem" disabled={pinDisabled} onclick={pin}>
                 <span class="material-symbols-rounded" aria-hidden="true">push_pin</span>
