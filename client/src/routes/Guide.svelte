@@ -30,6 +30,7 @@
   let profileOpen = $state(false);
   let savedOpen = $state(false);
   let editingChannel = $state<Channel | null | undefined>(undefined);
+  let duplicateSource = $state<Channel | null>(null);
   let reordering = $state(false);
   let orderBefore = $state<Channel[]>([]);
   let orderSaving = $state(false);
@@ -117,6 +118,7 @@
     if (event.key === 'Escape') {
       profileOpen = false;
       editingChannel = undefined;
+      duplicateSource = null;
       if (draggingIndex !== null) endChannelDrag(false);
       else if (reordering) cancelReordering();
     }
@@ -244,6 +246,7 @@
 
   async function channelSaved() {
     editingChannel = undefined;
+    duplicateSource = null;
     resetSchedule();
     await loadChannels();
   }
@@ -519,6 +522,7 @@
           ondragstart={channel.pinned ? undefined : (event) => startChannelDrag(i, event)}
           onkeymove={(direction) => moveChannel(i, direction)}
           onedit={!reordering && auth.session?.user.isAdmin ? (value) => editingChannel = value : undefined}
+          onduplicate={!reordering && auth.session?.user.isAdmin ? (value) => { duplicateSource = value; editingChannel = null; } : undefined}
           onpin={auth.session?.user.isAdmin ? toggleChannelPin : undefined}
           pinDisabled={pinSaving !== '' || reordering}
         />
@@ -551,7 +555,12 @@
 </div>
 
 {#if editingChannel !== undefined}
-  <ChannelEditor channel={editingChannel} onclose={() => editingChannel = undefined} onsaved={channelSaved} />
+  <ChannelEditor
+    channel={editingChannel}
+    duplicateFrom={duplicateSource}
+    onclose={() => { editingChannel = undefined; duplicateSource = null; }}
+    onsaved={channelSaved}
+  />
 {/if}
 
 <style>

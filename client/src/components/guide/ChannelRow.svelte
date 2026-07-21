@@ -16,6 +16,7 @@
     ondragstart,
     onkeymove,
     onedit,
+    onduplicate,
     onpin,
     pinDisabled = false,
   }: {
@@ -28,6 +29,7 @@
     ondragstart?: (event: PointerEvent) => void;
     onkeymove?: (direction: -1 | 1) => void;
     onedit?: (channel: Channel) => void;
+    onduplicate?: (channel: Channel) => void;
     onpin?: (channel: Channel) => void;
     pinDisabled?: boolean;
   } = $props();
@@ -66,6 +68,11 @@
   function edit() {
     menuOpen = false;
     onedit?.(channel);
+  }
+
+  function duplicate() {
+    menuOpen = false;
+    onduplicate?.(channel);
   }
 </script>
 
@@ -114,7 +121,7 @@
       </button>
     {/if}
 
-    {#if onpin || onedit}
+    {#if onpin || onedit || onduplicate}
       <span class="channel-actions" bind:this={actionRoot}>
         <button
           class="more"
@@ -138,6 +145,12 @@
               <button role="menuitem" onclick={edit}>
                 <span class="material-symbols-rounded" aria-hidden="true">edit</span>
                 Edit channel
+              </button>
+            {/if}
+            {#if onduplicate}
+              <button role="menuitem" onclick={duplicate}>
+                <span class="material-symbols-rounded" aria-hidden="true">content_copy</span>
+                Duplicate channel
               </button>
             {/if}
           </span>
@@ -276,7 +289,7 @@
 
   .action-menu {
     position: absolute;
-    top: 50%;
+    top: 0;
     left: calc(100% + 0.45rem);
     z-index: 30;
     display: grid;
@@ -286,7 +299,6 @@
     border-radius: var(--r-md);
     background: var(--surface-bright);
     box-shadow: 0 0.8rem 2rem rgba(52, 32, 45, 0.2);
-    transform: translateY(-50%);
   }
 
   .action-menu button {

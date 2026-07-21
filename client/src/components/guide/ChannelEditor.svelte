@@ -13,8 +13,9 @@
   import { resizeChannelIcon } from '../../lib/channelIcon.js';
   import { shapeClip, shapeIndexFor } from '../../lib/shapes.js';
 
-  let { channel = null, onclose, onsaved }: {
+  let { channel = null, duplicateFrom = null, onclose, onsaved }: {
     channel?: Channel | null;
+    duplicateFrom?: Channel | null;
     onclose: () => void;
     onsaved: () => void;
   } = $props();
@@ -43,9 +44,11 @@
   let chromeCollapsed = $state(false);
   let lastScrollTop = 0;
 
+  const sourceChannel = $derived(channel ?? duplicateFrom);
+
   const genres = $derived([...new Set(items.flatMap((item) => item.genres))].sort());
-  const iconPreview = $derived(iconData === undefined ? (channel?.iconUrl ?? null) : iconData);
-  const previewClip = $derived(shapeClip(shapeIndexFor((channel?.id ?? name) || 'new-channel')));
+  const iconPreview = $derived(iconData === undefined ? (sourceChannel?.iconUrl ?? null) : iconData);
+  const previewClip = $derived(shapeClip(shapeIndexFor((sourceChannel?.id ?? name) || 'new-channel')));
   const matchingMaterialIcons = $derived.by(() => {
     const needle = iconSearch.trim().toLowerCase().replace(/\s+/g, '_');
     return needle ? materialIconNames.filter((icon) => icon.includes(needle)) : materialIconNames;
@@ -61,9 +64,9 @@
   }));
 
   onMount(async () => {
-    name = channel?.name ?? '';
-    color = channel?.color ?? defaultChannelColor;
-    materialIcon = channel?.symbol ?? null;
+    name = sourceChannel?.name ?? '';
+    color = sourceChannel?.color ?? defaultChannelColor;
+    materialIcon = sourceChannel?.symbol ?? null;
     if (root && motionOK()) {
       gsap.from(root, { yPercent: 4, opacity: 0, duration: 0.55, ease: 'power4.out' });
     }
@@ -73,8 +76,8 @@
         Promise<{ itemIds: string[]; randomEpisodes: boolean }> | null,
       ] = [
         api<ItemSummary[]>('/api/admin/library'),
-        channel
-          ? api<{ itemIds: string[]; randomEpisodes: boolean }>(`/api/admin/channels/${channel.id}`)
+        sourceChannel
+          ? api<{ itemIds: string[]; randomEpisodes: boolean }>(`/api/admin/channels/${sourceChannel.id}`)
           : null,
       ];
       items = await requests[0];
@@ -82,6 +85,17 @@
         const existing = await requests[1];
         selected = new Set(existing.itemIds);
         randomEpisodes = existing.randomEpisodes;
+      }
+      if (duplicateFrom?.iconUrl) {
+        const response = await fetch(duplicateFrom.iconUrl);
+        if (!response.ok) throw new Error('Channel icon could not be loaded');
+        const blob = await response.blob();
+        iconData = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(blob);
+        });
       }
     } catch {
       error = 'The media library could not be loaded.';
@@ -175,7 +189,7 @@
   }
 </script>
 
-<section class="editor" bind:this={root} aria-label={channel ? 'Edit channel' : 'Add new channel'}>
+<section class="editor" bind:this={root} aria-label={channel ? 'Edit channel' : duplicateFrom ? 'Duplicate channel' : 'Add new channel'}>
   <div class="shell">
     <div class="collapsible" class:collapsed={chromeCollapsed}>
       <div>
