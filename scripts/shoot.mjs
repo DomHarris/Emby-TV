@@ -20,13 +20,28 @@ await page.setViewport(
 );
 
 async function login() {
-  const res = await fetch(`${BASE}/api/auth/login`, {
+  // The backend is now the Emby plugin: authenticate against Emby itself and
+  // store the session shape the client's adapter expects.
+  const res = await fetch(`${BASE}/emby/Users/AuthenticateByName`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ username: process.env.GUIDE_USER ?? 'oz' }),
+    headers: {
+      'content-type': 'application/json',
+      'x-emby-authorization':
+        'Emby UserId="", Client="Emby Guide Shoot", Device="Harness", DeviceId="shoot-1", Version="1.0"',
+    },
+    body: JSON.stringify({ Username: process.env.GUIDE_USER ?? 'oz', Pw: '' }),
   });
   if (!res.ok) throw new Error(`login failed ${res.status}`);
-  const session = await res.json();
+  const auth = await res.json();
+  const session = {
+    token: auth.AccessToken,
+    user: {
+      id: auth.User.Id,
+      name: auth.User.Name,
+      isAdmin: auth.User.Policy?.IsAdministrator ?? false,
+      imageUrl: null,
+    },
+  };
   await page.evaluateOnNewDocument((s) => {
     localStorage.setItem('emby-guide.session', JSON.stringify(s));
   }, session);

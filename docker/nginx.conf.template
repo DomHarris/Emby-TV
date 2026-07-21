@@ -1,0 +1,80 @@
+server {
+  listen 80;
+  server_name _;
+
+  root /usr/share/nginx/html;
+  index index.html;
+
+  location = /healthz {
+    access_log off;
+    add_header Content-Type text/plain;
+    return 200 "ok\n";
+  }
+
+  # Pre-auth plugin endpoints (login picker, config, channel icons). Emby
+  # rejects tokenless requests, so nginx injects a dedicated server-held API
+  # key for exactly these three read-only paths — the same trust model as the
+  # old Node server, which held an admin key and served /api/users publicly.
+  location = /emby/EmbyGuide/Users {
+    proxy_pass http://emby:8096;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Emby-Token ${EMBYGUIDE_WEB_KEY};
+  }
+  location = /emby/EmbyGuide/Config {
+    proxy_pass http://emby:8096;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Emby-Token ${EMBYGUIDE_WEB_KEY};
+  }
+  location /emby/EmbyGuide/web {
+    proxy_pass http://emby:8096;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Emby-Token ${EMBYGUIDE_WEB_KEY};
+  }
+  location ~ ^/emby/EmbyGuide/Channels/[^/]+/Icon$ {
+    proxy_pass http://emby:8096;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Emby-Token ${EMBYGUIDE_WEB_KEY};
+  }
+
+  # Plugin API + Emby (images, auth, playback) — token comes from the client.
+  location /emby/ {
+    proxy_pass http://emby:8096;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
+
+  # Emby web client (playback deep links land here) + its websocket.
+  location /web/ {
+    proxy_pass http://emby:8096;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+  }
+  location /embywebsocket {
+    proxy_pass http://emby:8096;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $http_host;
+  }
+
+  # Legacy Node API — kept during the transition for stale cached bundles.
+  location /api/ {
+    proxy_pass http://emby-guide-server:8687;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
+
+  location / {
+    try_files $uri $uri/ /index.html;
+  }
+}
