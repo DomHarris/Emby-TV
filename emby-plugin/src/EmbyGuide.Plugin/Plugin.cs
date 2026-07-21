@@ -23,6 +23,12 @@ namespace EmbyGuide.Plugin
         /// <summary>Schedule epoch, UTC ms. Frozen — changing it reflows every channel.</summary>
         public long ScheduleEpochMs { get; set; } = 1767225600000; // 2026-01-01T00:00:00Z
 
+        /// <summary>Expose the guide channels + EPG in Emby's own Live TV guide.</summary>
+        public bool LiveTvEnabled { get; set; } = true;
+
+        /// <summary>HTTP port for loopback programme-artwork URLs fed to the guide importer.</summary>
+        public int LiveTvImagePort { get; set; } = 8096;
+
         // Library folder names feeding the five category channels (Node config: LIB_*).
         // A missing folder logs a warning and leaves that category empty.
         public string LibraryMovies { get; set; } = "Movies";

@@ -49,6 +49,20 @@ admin channel editing all work exactly as in the standalone version. Guide
 data (curated channels, icons, preferences, saved items) lives in JSON files
 under `<emby data>/data/emby-guide/`.
 
+### Channels in Emby's own Live TV guide
+
+The plugin also registers itself as a Live TV source, so the channels and
+schedule appear in **Emby's native Live TV guide** — in every Emby app, with
+no extra software. Tuning a channel plays whatever the schedule says is on
+right now (from the programme's beginning; the mid-programme live join is a
+guide-app feature). This surface is read-only by design: browse and watch,
+while channel management stays in the guide web app.
+
+Setup is automatic: the tuner registers on startup and Emby imports the EPG
+on its normal *Refresh Guide* schedule (run that task once from the dashboard
+for an immediate import; guide depth follows Emby's Live TV → guide-days
+setting). Disable the integration with the plugin's `LiveTvEnabled` setting.
+
 ### Public access and the anonymous-path token
 
 Emby requires an access token on every plugin route — it has no way to mark
