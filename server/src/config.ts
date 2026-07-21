@@ -45,6 +45,11 @@ export const config = {
   clientVersion: '1.0.0',
 };
 
+/** Emby base URL as reachable by end-user devices (web links, native streaming). */
+export function publicEmbyUrl(): string {
+  return config.publicEmbyUrl ?? config.embyUrl;
+}
+
 export function isEmbyConfigured(): boolean {
   return Boolean(config.embyUrl && config.embyApiKey);
 }

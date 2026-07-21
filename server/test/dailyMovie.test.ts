@@ -185,4 +185,37 @@ describe('makeDailyMovieSchedule', () => {
       mb.map((e) => `${e.itemId}:${e.startMs}`),
     );
   });
+
+  it('skips the movie when the channel owns none and remains gapless with TV', () => {
+    const s = makeDailyMovieSchedule({
+      channelId: 'unassigned',
+      streamIds: STREAM,
+      movieIds: MOVIES,
+      slotsFor,
+      movieDurMs,
+      epochMs: EPOCH,
+      timeZone: TZ,
+      allowedMovieIds: () => new Set(),
+    });
+    const win = s.resolveWindow(EPOCH + 10 * DAY, EPOCH + 12 * DAY);
+    expect(win.some((entry) => MOVIES.includes(entry.itemId))).toBe(false);
+    for (let i = 1; i < win.length; i++) expect(win[i].startMs).toBe(win[i - 1].endMs);
+  });
+
+  it('only selects movies allocated to the channel for that local day', () => {
+    const s = makeDailyMovieSchedule({
+      channelId: 'allocated',
+      streamIds: STREAM,
+      movieIds: MOVIES,
+      slotsFor,
+      movieDurMs,
+      epochMs: EPOCH,
+      timeZone: TZ,
+      allowedMovieIds: () => new Set(['m2']),
+    });
+    const movies = s.resolveWindow(EPOCH + 10 * DAY, EPOCH + 14 * DAY)
+      .filter((entry) => MOVIES.includes(entry.itemId));
+    expect(movies.length).toBeGreaterThan(2);
+    expect(new Set(movies.map((entry) => entry.itemId))).toEqual(new Set(['m2']));
+  });
 });

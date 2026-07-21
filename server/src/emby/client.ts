@@ -1,6 +1,13 @@
 import { request } from 'undici';
 import { config } from '../config.js';
-import type { EmbyAuthResult, EmbyItem, EmbyItemsResult, EmbySession, EmbyUser } from './types.js';
+import type {
+  EmbyAuthResult,
+  EmbyItem,
+  EmbyItemsResult,
+  EmbyPlaybackInfoResult,
+  EmbySession,
+  EmbyUser,
+} from './types.js';
 
 export class EmbyUnreachableError extends Error {
   constructor(cause?: unknown) {
@@ -143,6 +150,26 @@ export const emby = {
       method: 'POST',
       token,
       query: { ItemIds: itemId, PlayCommand: 'PlayNow', StartPositionTicks: startPositionTicks },
+    }),
+
+  /** Negotiate playable media sources for a native client's device profile. */
+  playbackInfo: (
+    itemId: string,
+    userId: string,
+    token: string,
+    deviceProfile: unknown,
+    startTimeTicks?: number,
+  ) =>
+    embyRequest<EmbyPlaybackInfoResult>(`/Items/${itemId}/PlaybackInfo`, {
+      method: 'POST',
+      token,
+      query: {
+        UserId: userId,
+        IsPlayback: true,
+        AutoOpenLiveStream: false,
+        StartTimeTicks: startTimeTicks,
+      },
+      body: { DeviceProfile: deviceProfile },
     }),
 
   nextUp: (seriesId: string, userId: string, token: string) =>

@@ -7,6 +7,7 @@ import { authRoutes } from './routes/auth.js';
 import { guideRoutes } from './routes/guide.js';
 import { itemRoutes } from './routes/items.js';
 import { playRoutes } from './routes/play.js';
+import { playbackRoutes } from './routes/playback.js';
 import { savedRoutes } from './routes/saved.js';
 import { healthRoutes } from './routes/health.js';
 import { setupRoutes } from './routes/setup.js';
@@ -19,6 +20,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(guideRoutes);
   await app.register(itemRoutes);
   await app.register(playRoutes);
+  await app.register(playbackRoutes);
   await app.register(savedRoutes);
   await app.register(healthRoutes);
 

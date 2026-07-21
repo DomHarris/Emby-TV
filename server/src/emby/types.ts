@@ -62,6 +62,21 @@ export interface EmbySession {
   };
 }
 
+export interface EmbyMediaSource {
+  Id: string;
+  Container?: string;
+  SupportsDirectPlay?: boolean;
+  SupportsDirectStream?: boolean;
+  SupportsTranscoding?: boolean;
+  TranscodingUrl?: string;
+}
+
+export interface EmbyPlaybackInfoResult {
+  MediaSources?: EmbyMediaSource[];
+  PlaySessionId?: string;
+  ErrorCode?: string;
+}
+
 export type Category = 'movies' | 'tv' | 'anime' | 'standup' | 'theatre';
 
 export interface GuideItem {

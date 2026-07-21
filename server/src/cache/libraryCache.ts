@@ -10,6 +10,11 @@ import {
 import { pickEpisodeIndex } from '../schedule/episodePick.js';
 import { groupMultipart } from '../schedule/multipart.js';
 import { makeDailyMovieSchedule } from '../schedule/dailyMovie.js';
+import { makeDailyFilteredChannelSchedule } from '../schedule/dailyFiltered.js';
+import {
+  makeDailyMovieAllocation,
+  type DailyMovieAllocation,
+} from '../schedule/movieDedup.js';
 import { listCuratedChannels } from '../store/curatedChannels.js';
 
 export interface EpisodeRef {
@@ -202,9 +207,44 @@ function buildSchedule(
   episodesBySeries: Map<string, EpisodeRef[]>,
   groupsBySeries: Map<string, EpisodeRef[][]>,
   epochMs: number,
+  movieAllocation?: DailyMovieAllocation,
 ): ChannelSchedule {
   const durMsOf = (id: string) => items.get(id)!.runtimeSeconds * 1000;
-  if (!ch.randomEpisodes) return makeChannelSchedule(ch.id, ch.itemIds, durMsOf, epochMs);
+  const movieIds = ch.itemIds.filter((id) => items.get(id)?.type === 'Movie');
+  const streamIds = ch.itemIds.filter((id) => items.get(id)?.type !== 'Movie');
+  if (!ch.randomEpisodes) {
+    if (!movieAllocation || movieIds.length === 0) {
+      return makeChannelSchedule(ch.id, ch.itemIds, durMsOf, epochMs);
+    }
+    const movieOnly = streamIds.length === 0;
+    return makeDailyFilteredChannelSchedule(
+      ch.id,
+      ch.itemIds,
+      durMsOf,
+      epochMs,
+      config.scheduleTimeZone,
+      (itemId, startMs) => {
+        if (items.get(itemId)?.type !== 'Movie') return true;
+        const allowed = movieAllocation.allowedMovieIds(ch.id, startMs);
+        return allowed.has(itemId) || (movieOnly && allowed.size === 0);
+      },
+    );
+  }
+  // The random-episode toggle has no effect on movie-only channels, but they
+  // still participate in daily ownership and use the availability fallback.
+  if (movieAllocation && movieIds.length > 0 && streamIds.length === 0) {
+    return makeDailyFilteredChannelSchedule(
+      ch.id,
+      ch.itemIds,
+      durMsOf,
+      epochMs,
+      config.scheduleTimeZone,
+      (itemId, startMs) => {
+        const allowed = movieAllocation.allowedMovieIds(ch.id, startMs);
+        return allowed.has(itemId) || allowed.size === 0;
+      },
+    );
+  }
 
   // The pick unit is a multipart group (usually a single episode); a
   // two-parter or serial airs all its parts back-to-back in order.
@@ -217,8 +257,6 @@ function buildSchedule(
 
   // Random channels mixing movies with series/videos air one movie per local
   // day in the 4–9pm window instead of one per cycle.
-  const movieIds = ch.itemIds.filter((id) => items.get(id)?.type === 'Movie');
-  const streamIds = ch.itemIds.filter((id) => items.get(id)?.type !== 'Movie');
   if (movieIds.length > 0 && streamIds.length > 0) {
     return makeDailyMovieSchedule({
       channelId: ch.id,
@@ -228,9 +266,40 @@ function buildSchedule(
       movieDurMs: durMsOf,
       epochMs,
       timeZone: config.scheduleTimeZone,
+      allowedMovieIds: movieAllocation
+        ? (dayStartMs) => movieAllocation.allowedMovieIds(ch.id, dayStartMs)
+        : undefined,
     });
   }
   return makeVariableChannelSchedule(ch.id, ch.itemIds, slotsFor, epochMs);
+}
+
+function buildSchedules(
+  channels: readonly ChannelDef[],
+  items: Map<string, GuideItem>,
+  episodesBySeries: Map<string, EpisodeRef[]>,
+  groupsBySeries: Map<string, EpisodeRef[][]>,
+): Map<string, ChannelSchedule> {
+  const curated = channels.filter((channel) => channel.kind === 'curated');
+  const movieAllocation = makeDailyMovieAllocation(
+    curated.map((channel) => ({
+      channelId: channel.id,
+      movieIds: channel.itemIds.filter((id) => items.get(id)?.type === 'Movie'),
+    })),
+    config.scheduleEpochMs,
+    config.scheduleTimeZone,
+  );
+  return new Map(channels.map((channel) => [
+    channel.id,
+    buildSchedule(
+      channel,
+      items,
+      episodesBySeries,
+      groupsBySeries,
+      config.scheduleEpochMs,
+      channel.kind === 'curated' ? movieAllocation : undefined,
+    ),
+  ]));
 }
 
 /** Airing units per series: multipart chains grouped, sorted canonically. */
@@ -358,12 +427,7 @@ async function buildSnapshot(): Promise<Snapshot> {
   );
 
   const groupsBySeries = buildGroups(episodesBySeries);
-  const schedules = new Map<string, ChannelSchedule>(
-    channels.map((ch) => [
-      ch.id,
-      buildSchedule(ch, items, episodesBySeries, groupsBySeries, config.scheduleEpochMs),
-    ]),
-  );
+  const schedules = buildSchedules(channels, items, episodesBySeries, groupsBySeries);
 
   return {
     fetchedAt: Date.now(),
@@ -415,12 +479,7 @@ export async function reloadCuratedChannels(): Promise<void> {
   );
   const groupsBySeries = buildGroups(episodesBySeries);
   snapshot.channels = channels;
-  snapshot.schedules = new Map(
-    channels.map((ch) => [
-      ch.id,
-      buildSchedule(ch, snapshot!.items, episodesBySeries, groupsBySeries, config.scheduleEpochMs),
-    ]),
-  );
+  snapshot.schedules = buildSchedules(channels, snapshot.items, episodesBySeries, groupsBySeries);
 }
 
 export async function refreshSnapshot(): Promise<void> {
