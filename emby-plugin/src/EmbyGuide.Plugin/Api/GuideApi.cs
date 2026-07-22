@@ -529,15 +529,49 @@ namespace EmbyGuide.Plugin.Api
         public object Get(GetChannelIcon request)
         {
             var icon = JsonStores.Curated.GetIconBytes(request.Id);
+            var contentType = "image/webp";
+            if (icon == null)
+            {
+                // Category channels fall back to the embedded marks (rendered
+                // by tools/render-channel-icons.swift) — used as Live TV logos
+                // and by any client without its own glyph rendering.
+                icon = CategoryIconBytes(request.Id);
+                contentType = "image/png";
+            }
             if (icon == null) throw new ResourceNotFoundException("CHANNEL_NOT_FOUND");
             return ResultFactory.GetResult(
                 Request,
                 new ReadOnlyMemory<byte>(icon),
-                "image/webp",
+                contentType,
                 new Dictionary<string, string>
                 {
                     ["Cache-Control"] = "public, max-age=31536000, immutable",
                 });
+        }
+
+        private static readonly string[] CategoryIconIds = { "movies", "tv", "anime", "standup", "theatre" };
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]?> CategoryIconCache =
+            new System.Collections.Concurrent.ConcurrentDictionary<string, byte[]?>();
+
+        internal static bool HasCategoryIcon(string channelId) =>
+            Array.IndexOf(CategoryIconIds, channelId) >= 0;
+
+        private static byte[]? CategoryIconBytes(string channelId)
+        {
+            if (!HasCategoryIcon(channelId)) return null;
+            return CategoryIconCache.GetOrAdd(channelId, id =>
+            {
+                using (var stream = typeof(GuideApiService).Assembly
+                    .GetManifestResourceStream("EmbyGuide.channel-" + id + ".png"))
+                {
+                    if (stream == null) return null;
+                    using (var ms = new System.IO.MemoryStream())
+                    {
+                        stream.CopyTo(ms);
+                        return ms.ToArray();
+                    }
+                }
+            });
         }
 
         // ---------------- guide ----------------

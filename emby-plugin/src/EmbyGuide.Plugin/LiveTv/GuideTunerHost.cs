@@ -25,17 +25,20 @@ namespace EmbyGuide.Plugin.LiveTv
 
         private readonly ILibraryManager _libraryManager;
         private readonly IMediaSourceManager _mediaSourceManager;
+        private readonly MediaBrowser.Controller.Security.IAuthenticationRepository _authRepository;
         private readonly ILogger _logger;
 
         public GuideTunerHost(
             IServerApplicationHost applicationHost,
             ILibraryManager libraryManager,
             IMediaSourceManager mediaSourceManager,
+            MediaBrowser.Controller.Security.IAuthenticationRepository authRepository,
             ILogManager logManager)
             : base(applicationHost)
         {
             _libraryManager = libraryManager;
             _mediaSourceManager = mediaSourceManager;
+            _authRepository = authRepository;
             _logger = logManager.GetLogger("EmbyGuide");
         }
 
@@ -60,10 +63,20 @@ namespace EmbyGuide.Plugin.LiveTv
             var channels = new List<ChannelInfo>();
             if (snapshot == null) return Task.FromResult(channels);
 
-            var number = 0;
+            string? serviceToken = null;
+            try
+            {
+                serviceToken = Support.ServiceToken.Get(_authRepository);
+            }
+            catch (Exception ex)
+            {
+                _logger.ErrorException("EmbyGuide tuner: service token unavailable, channels get no logos", ex);
+            }
+
+            var index = 0;
             foreach (var ch in snapshot.ChannelList)
             {
-                number += 1;
+                index += 1;
                 channels.Add(new ChannelInfo
                 {
                     // The stream-open path resolves the owning tuner from the
@@ -71,8 +84,12 @@ namespace EmbyGuide.Plugin.LiveTv
                     Id = CreateEmbyChannelId(tuner, ch.Id),
                     TunerChannelId = ch.Id,
                     Name = ch.Name,
-                    Number = number.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    // No display Number: our lineup positions are meaningless and
+                    // Emby clients bake numbers into titles ("Movies 1") and guide
+                    // rails. SortIndexNumber keeps the ordering without the noise.
+                    SortIndexNumber = index,
                     ChannelType = ChannelType.TV,
+                    ImageUrl = ChannelLogoUrl(ch, serviceToken),
                 });
             }
             return Task.FromResult(channels);
@@ -120,6 +137,31 @@ namespace EmbyGuide.Plugin.LiveTv
                 programs.Add(program);
             }
             return Task.FromResult(programs);
+        }
+
+        /// <summary>
+        /// Channel logo via the plugin's icon endpoint: uploaded curated icons,
+        /// or the embedded category marks. The endpoint needs auth even for
+        /// loopback fetches, so the plugin's service token rides in the query.
+        /// </summary>
+        private string? ChannelLogoUrl(Snapshot.GuideChannel ch, string? serviceToken)
+        {
+            if (serviceToken == null) return null;
+            string version;
+            if (ch.IconUrl != null)
+            {
+                var v = ch.IconUrl.Split(new[] { "?v=" }, StringSplitOptions.None);
+                version = v.Length > 1 ? v[1] : "0";
+            }
+            else if (Api.GuideApiService.HasCategoryIcon(ch.Id))
+            {
+                version = "1"; // static — bump when the embedded marks change
+            }
+            else
+            {
+                return null;
+            }
+            return $"http://127.0.0.1:{ServerPort()}/emby/EmbyGuide/Channels/{ch.Id}/Icon?v={version}&X-Emby-Token={serviceToken}";
         }
 
         /// <summary>
