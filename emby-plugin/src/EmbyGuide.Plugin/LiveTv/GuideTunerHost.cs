@@ -146,22 +146,10 @@ namespace EmbyGuide.Plugin.LiveTv
         /// </summary>
         private string? ChannelLogoUrl(Snapshot.GuideChannel ch, string? serviceToken)
         {
-            if (serviceToken == null) return null;
-            string version;
-            if (ch.IconUrl != null)
-            {
-                var v = ch.IconUrl.Split(new[] { "?v=" }, StringSplitOptions.None);
-                version = v.Length > 1 ? v[1] : "0";
-            }
-            else if (Api.GuideApiService.HasCategoryIcon(ch.Id))
-            {
-                version = "1"; // static — bump when the embedded marks change
-            }
-            else
-            {
-                return null;
-            }
-            return $"http://127.0.0.1:{ServerPort()}/emby/EmbyGuide/Channels/{ch.Id}/Icon?v={version}&X-Emby-Token={serviceToken}";
+            if (serviceToken == null || !Api.GuideApiService.HasLogo(ch.Id)) return null;
+            // v bumps when the embedded lockups change (regenerate via
+            // tools/render-channel-icons.swift and rebuild).
+            return $"http://127.0.0.1:{ServerPort()}/emby/EmbyGuide/Channels/{ch.Id}/Logo?v=2&X-Emby-Token={serviceToken}";
         }
 
         /// <summary>

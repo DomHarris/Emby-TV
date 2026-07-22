@@ -19,5 +19,6 @@
     <EmbeddedResource Include="Resources/web.zip" LogicalName="EmbyGuide.web.zip" Condition="Exists('Resources/web.zip')" />
     <!-- Category channel logos, rendered by tools/render-channel-icons.swift. -->
     <EmbeddedResource Include="Resources/channel-*.png" LogicalName="EmbyGuide.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/logo-*.png" LogicalName="EmbyGuide.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

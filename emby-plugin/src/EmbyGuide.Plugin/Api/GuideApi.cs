@@ -210,6 +210,16 @@ namespace EmbyGuide.Plugin.Api
         public long? V { get; set; }
     }
 
+    // Wide "icon + name" lockups for Emby's Live TV guide, where clients show
+    // only the logo image — baking the name in keeps it visible everywhere.
+    [Route("/EmbyGuide/Channels/{Id}/Logo", "GET", Summary = "Live TV channel logo lockup (png)")]
+    [Authenticated(AllowLocal = true)]
+    public class GetChannelLogo
+    {
+        public string Id { get; set; } = "";
+        public long? V { get; set; }
+    }
+
     [Route("/EmbyGuide/Items/{Id}", "GET", Summary = "Item detail with airings")]
     [Authenticated]
     public class GetItemDetail : IReturn<ItemDetailDto>
@@ -549,20 +559,31 @@ namespace EmbyGuide.Plugin.Api
                 });
         }
 
-        private static readonly string[] CategoryIconIds = { "movies", "tv", "anime", "standup", "theatre" };
-        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]?> CategoryIconCache =
+        public object Get(GetChannelLogo request)
+        {
+            var bytes = EmbeddedPng("EmbyGuide.logo-" + request.Id + ".png");
+            if (bytes == null) throw new ResourceNotFoundException("CHANNEL_NOT_FOUND");
+            return ResultFactory.GetResult(
+                Request,
+                new ReadOnlyMemory<byte>(bytes),
+                "image/png",
+                new Dictionary<string, string>
+                {
+                    ["Cache-Control"] = "public, max-age=31536000, immutable",
+                });
+        }
+
+        internal static bool HasLogo(string channelId) =>
+            EmbeddedPng("EmbyGuide.logo-" + channelId + ".png") != null;
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]?> EmbeddedPngCache =
             new System.Collections.Concurrent.ConcurrentDictionary<string, byte[]?>();
 
-        internal static bool HasCategoryIcon(string channelId) =>
-            Array.IndexOf(CategoryIconIds, channelId) >= 0;
-
-        private static byte[]? CategoryIconBytes(string channelId)
+        private static byte[]? EmbeddedPng(string resourceName)
         {
-            if (!HasCategoryIcon(channelId)) return null;
-            return CategoryIconCache.GetOrAdd(channelId, id =>
+            return EmbeddedPngCache.GetOrAdd(resourceName, name =>
             {
-                using (var stream = typeof(GuideApiService).Assembly
-                    .GetManifestResourceStream("EmbyGuide.channel-" + id + ".png"))
+                using (var stream = typeof(GuideApiService).Assembly.GetManifestResourceStream(name))
                 {
                     if (stream == null) return null;
                     using (var ms = new System.IO.MemoryStream())
@@ -572,6 +593,15 @@ namespace EmbyGuide.Plugin.Api
                     }
                 }
             });
+        }
+
+        private static readonly string[] CategoryIconIds = { "movies", "tv", "anime", "standup", "theatre" };
+        internal static bool HasCategoryIcon(string channelId) =>
+            Array.IndexOf(CategoryIconIds, channelId) >= 0;
+
+        private static byte[]? CategoryIconBytes(string channelId)
+        {
+            return EmbeddedPng("EmbyGuide.channel-" + channelId + ".png");
         }
 
         // ---------------- guide ----------------
