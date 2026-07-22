@@ -7,6 +7,14 @@ function env(name: string, fallback?: string): string {
   return '';
 }
 
+/** Comma-separated library names, e.g. "Movies, Animation Movies". */
+function envList(name: string, fallback: string): string[] {
+  return env(name, fallback)
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 function secretEnv(name: string): string {
   const file = process.env[`${name}_FILE`]?.trim();
   if (!file) return env(name);
@@ -33,11 +41,11 @@ export const config = {
   scheduleTimeZone: env('SCHEDULE_TZ', Intl.DateTimeFormat().resolvedOptions().timeZone),
   cacheTtlMs: Number(env('CACHE_TTL_MINUTES', '360')) * 60_000,
   libraries: {
-    movies: env('LIB_MOVIES', 'Movies'),
-    tv: env('LIB_TV', 'TV Shows'),
-    anime: env('LIB_ANIME', 'Anime'),
-    standup: env('LIB_STANDUP', 'Stand Up'),
-    theatre: env('LIB_THEATRE', 'Theatre'),
+    movies: envList('LIB_MOVIES', 'Movies'),
+    tv: envList('LIB_TV', 'TV Shows'),
+    anime: envList('LIB_ANIME', 'Anime'),
+    standup: envList('LIB_STANDUP', 'Stand Up'),
+    theatre: envList('LIB_THEATRE', 'Theatre'),
   },
   enableEmbyConnect: env('ENABLE_EMBY_CONNECT', 'false') === 'true',
   savedMaxPerUser: Number(env('SAVED_MAX_PER_USER', '5')),

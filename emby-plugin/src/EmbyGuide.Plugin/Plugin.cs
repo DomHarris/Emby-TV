@@ -29,8 +29,10 @@ namespace EmbyGuide.Plugin
         /// <summary>HTTP port for loopback programme-artwork URLs fed to the guide importer.</summary>
         public int LiveTvImagePort { get; set; } = 8096;
 
-        // Library folder names feeding the five category channels (Node config: LIB_*).
-        // A missing folder logs a warning and leaves that category empty.
+        // Library folder names feeding the five category channels (Node config:
+        // LIB_*). Each is a comma-separated list — a category can merge several
+        // libraries (e.g. "Movies, Animation Movies"). A missing folder logs a
+        // warning and is skipped; a category with no resolvable folder is empty.
         public string LibraryMovies { get; set; } = "Movies";
         public string LibraryTv { get; set; } = "TV Shows";
         public string LibraryAnime { get; set; } = "Anime";
@@ -69,6 +71,13 @@ namespace EmbyGuide.Plugin
             }
         }
 
+        public override void UpdateConfiguration(BasePluginConfiguration configuration)
+        {
+            base.UpdateConfiguration(configuration);
+            // Library / time-zone changes only show up after a snapshot rebuild.
+            Snapshot.SnapshotService.Instance?.RequestRebuild();
+        }
+
         public IEnumerable<PluginPageInfo> GetPages()
         {
             return new[]
@@ -77,6 +86,12 @@ namespace EmbyGuide.Plugin
                 {
                     Name = "embyguide",
                     EmbeddedResourcePath = GetType().Namespace + ".Configuration.configPage.html",
+                },
+                new PluginPageInfo
+                {
+                    // AMD controller for the page above (data-controller="__plugin/embyguidejs").
+                    Name = "embyguidejs",
+                    EmbeddedResourcePath = GetType().Namespace + ".Configuration.configPage.js",
                 },
             };
         }

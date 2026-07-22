@@ -311,44 +311,65 @@ async function buildSnapshot(): Promise<Snapshot> {
   const [info, folders] = await Promise.all([emby.systemInfo(), emby.mediaFolders()]);
   const folderByName = new Map(folders.Items.map((f) => [f.Name.toLowerCase(), f.Id]));
 
-  const libId = (name: string, key: string): string => {
-    const id = folderByName.get(name.toLowerCase());
-    if (!id) {
-      throw new Error(
-        `Emby library "${name}" not found (configure ${key} in .env). ` +
-          `Available: ${[...folderByName.keys()].join(', ')}`,
-      );
+  // A missing name warns and is skipped (the category just ends up smaller)
+  // rather than failing the whole snapshot — one typo shouldn't blank the guide.
+  const libIds = (names: string[], key: string): string[] => {
+    const ids: string[] = [];
+    for (const name of names) {
+      const id = folderByName.get(name.toLowerCase());
+      if (id) {
+        ids.push(id);
+      } else {
+        console.warn(
+          `[cache] Emby library "${name}" not found (configure ${key} in .env). ` +
+            `Available: ${[...folderByName.keys()].join(', ')}`,
+        );
+      }
     }
-    return id;
+    return ids;
+  };
+
+  // Each category may span several libraries; merge in configured order and
+  // dedup by id (Emby surfaces one item under every library sharing a folder).
+  const fetchLibraries = async (
+    names: string[],
+    key: string,
+    query: Record<string, string | number | boolean>,
+  ): Promise<EmbyItem[]> => {
+    const merged: EmbyItem[] = [];
+    const seen = new Set<string>();
+    for (const id of libIds(names, key)) {
+      for (const item of await fetchAll({ ...query, ParentId: id })) {
+        if (seen.has(item.Id)) continue;
+        seen.add(item.Id);
+        merged.push(item);
+      }
+    }
+    return merged;
   };
 
   const [movies, tv, anime, standup, theatre] = await Promise.all([
-    fetchAll({
-      ParentId: libId(config.libraries.movies, 'LIB_MOVIES'),
+    fetchLibraries(config.libraries.movies, 'LIB_MOVIES', {
       IncludeItemTypes: 'Movie',
       Recursive: true,
       Fields: FIELDS,
     }),
-    fetchAll({
-      ParentId: libId(config.libraries.tv, 'LIB_TV'),
+    fetchLibraries(config.libraries.tv, 'LIB_TV', {
       IncludeItemTypes: 'Series',
       Recursive: true,
       Fields: FIELDS,
     }),
-    fetchAll({
-      ParentId: libId(config.libraries.anime, 'LIB_ANIME'),
+    fetchLibraries(config.libraries.anime, 'LIB_ANIME', {
       IncludeItemTypes: 'Series',
       Recursive: true,
       Fields: FIELDS,
     }),
-    fetchAll({
-      ParentId: libId(config.libraries.standup, 'LIB_STANDUP'),
+    fetchLibraries(config.libraries.standup, 'LIB_STANDUP', {
       Recursive: true,
       Filters: 'IsNotFolder',
       Fields: FIELDS,
     }),
-    fetchAll({
-      ParentId: libId(config.libraries.theatre, 'LIB_THEATRE'),
+    fetchLibraries(config.libraries.theatre, 'LIB_THEATRE', {
       Recursive: true,
       Filters: 'IsNotFolder',
       Fields: FIELDS,

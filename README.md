@@ -33,9 +33,10 @@ Requirements: Emby Server 4.9.x (built and tested against 4.9.1.90 / 4.9.3).
 2. Copy the single DLL into Emby's `plugins` folder and restart Emby Server.
 
 3. Open **Dashboard → Plugins → Emby Guide** and set the **schedule time
-   zone** (IANA id, e.g. `Europe/London`) and your library names if they
-   differ from the defaults (`Movies`, `TV Shows`, `Anime`, `Stand Up`,
-   `Theatre`). A missing library just leaves that channel empty.
+   zone** (IANA id, e.g. `Europe/London`), then tick the libraries feeding
+   each channel — a channel can merge several libraries (e.g. `Movies` +
+   `Animation Movies`). The defaults are `Movies`, `TV Shows`, `Anime`,
+   `Stand Up`, `Theatre`; a channel with no matching library stays empty.
 
 4. Open the guide at:
 
@@ -168,11 +169,11 @@ optional values from your shell or a local `.env` file:
 | `SCHEDULE_TZ` | `Etc/UTC` | IANA timezone for day-based scheduling |
 | `CACHE_TTL_MINUTES` | `360` | Emby library refresh interval |
 | `SAVED_MAX_PER_USER` | `5` | Maximum saved programmes per user |
-| `LIB_MOVIES` | `Movies` | Emby movie-library name |
-| `LIB_TV` | `TV Shows` | Emby TV-library name |
-| `LIB_ANIME` | `Anime` | Emby anime-library name |
-| `LIB_STANDUP` | `Stand Up` | Emby stand-up-library name |
-| `LIB_THEATRE` | `Theatre` | Emby theatre-library name |
+| `LIB_MOVIES` | `Movies` | Emby movie-library name(s), comma-separated |
+| `LIB_TV` | `TV Shows` | Emby TV-library name(s), comma-separated |
+| `LIB_ANIME` | `Anime` | Emby anime-library name(s), comma-separated |
+| `LIB_STANDUP` | `Stand Up` | Emby stand-up-library name(s), comma-separated |
+| `LIB_THEATRE` | `Theatre` | Emby theatre-library name(s), comma-separated |
 | `PUBLIC_EMBY_URL` | Emby setup URL | Browser-reachable URL for web-player links |
 
 Set `PUBLIC_EMBY_URL` when the server container reaches Emby through an

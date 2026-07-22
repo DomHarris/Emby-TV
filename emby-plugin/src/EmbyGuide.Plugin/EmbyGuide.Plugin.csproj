@@ -14,6 +14,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Configuration/configPage.html" />
+    <EmbeddedResource Include="Configuration/configPage.js" />
     <!-- Built by tools/build-web.sh (vite build with GUIDE_BASE=/emby/EmbyGuide/web/). -->
     <EmbeddedResource Include="Resources/web.zip" LogicalName="EmbyGuide.web.zip" Condition="Exists('Resources/web.zip')" />
   </ItemGroup>

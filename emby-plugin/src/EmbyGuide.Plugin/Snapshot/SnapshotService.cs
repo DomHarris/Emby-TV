@@ -141,6 +141,17 @@ namespace EmbyGuide.Plugin.Snapshot
         // Snapshot build (port of buildSnapshot)
         // ------------------------------------------------------------------
 
+        /// <summary>Comma-separated library config value → trimmed names.</summary>
+        internal static string[] SplitLibraryNames(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return Array.Empty<string>();
+            return value!
+                .Split(',')
+                .Select(s => s.Trim())
+                .Where(s => s.Length > 0)
+                .ToArray();
+        }
+
         private static string SchedulesTimeZone()
         {
             var configured = Plugin.Instance?.Configuration.ScheduleTimeZone;
@@ -233,8 +244,8 @@ namespace EmbyGuide.Plugin.Snapshot
                 {
                     return _libraryManager.GetInternalId(folder.ItemId);
                 }
-                // The Node server refuses to build without every library; a plugin
-                // should degrade per-category instead of killing the whole guide.
+                // A missing folder degrades per-category instead of killing the
+                // whole guide (mirrors the Node server's warn-and-skip).
                 _logger.Warn(
                     "EmbyGuide: library \"{0}\" not found. Available: {1}",
                     name,
@@ -242,10 +253,23 @@ namespace EmbyGuide.Plugin.Snapshot
                 return null;
             }
 
-            BaseItem[] Fetch(string libraryName, string[]? includeItemTypes, bool? isFolder)
+            // Each category may span several comma-separated libraries; merge in
+            // configured order and dedup by id (Emby surfaces one item under
+            // every library sharing a folder).
+            BaseItem[] Fetch(string libraryNames, string[]? includeItemTypes, bool? isFolder)
             {
-                var id = LibId(libraryName);
-                return id == null ? Array.Empty<BaseItem>() : QueryLibrary(id.Value, includeItemTypes, isFolder);
+                var merged = new List<BaseItem>();
+                var seen = new HashSet<long>();
+                foreach (var name in SplitLibraryNames(libraryNames))
+                {
+                    var id = LibId(name);
+                    if (id == null) continue;
+                    foreach (var item in QueryLibrary(id.Value, includeItemTypes, isFolder))
+                    {
+                        if (seen.Add(item.InternalId)) merged.Add(item);
+                    }
+                }
+                return merged.ToArray();
             }
 
             var movies = Fetch(config.LibraryMovies, new[] { "Movie" }, null);
